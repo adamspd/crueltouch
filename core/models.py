@@ -1,8 +1,9 @@
 # core/models.py
-from django.db import models
+from django.db import models, transaction
+from django_q.tasks import async_task
 from django.utils.timezone import now
 
-from core.utils.image_processing import convert_to_webp, create_thumbnail
+from core.utils.image_processing import create_thumbnail
 
 
 class BaseAlbum(models.Model):
@@ -39,7 +40,8 @@ class BasePhoto(models.Model):
     def create_thumbnail_if_needed(self, base_height=300):
         """
         Creates a thumbnail if it doesn't exist.
-        Called automatically on save.
+        Runs in the django-q worker (core.tasks.make_thumbnail), not in the
+        upload request.
         """
         if self.file and not self.thumbnail:
             thumbnail_path = create_thumbnail(
@@ -50,33 +52,20 @@ class BasePhoto(models.Model):
                 self.thumbnail = thumbnail_path
                 self.save(update_fields=['thumbnail'])
 
-    def convert_to_webp_if_needed(self, media_subfolder):
-        """
-        Converts image to WebP format if not already.
-        Called automatically on save for homepage/portfolio photos.
-        """
-        if self.file:
-            webp_path = convert_to_webp(
-                    image_path=self.file.path,
-                    media_subfolder=media_subfolder,
-                    delete_original=True
-            )
-            if webp_path:
-                self.file = webp_path
-                self.save(update_fields=['file'])
-
     def save(self, *args, **kwargs):
         is_new = not self.pk
         super().save(*args, **kwargs)
 
-        # Only process images on creation
+        # New photo: the worker makes its thumbnail once the row is committed.
+        # The photo itself is kept as uploaded (no WebP re-encode: a 45 MP
+        # photo took about 850 MB and got the web pod killed).
         if is_new and self.file:
-            # Subclasses can override this behavior
-            self._post_save_image_processing()
+            transaction.on_commit(lambda: async_task(
+                    'core.tasks.make_thumbnail', self._meta.label, self.pk))
 
     def _post_save_image_processing(self):
         """
-        Override this in subclasses to customize image processing.
-        Default: do nothing (client photos don't auto-convert to webp)
+        Runs in the worker for a new photo. Subclasses with a thumbnail
+        override it. Default: do nothing.
         """
         pass
