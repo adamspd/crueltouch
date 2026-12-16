@@ -25,38 +25,35 @@ def create_thumbnail(image_path, base_height=300):
         return None
 
     try:
-        img = Image.open(image_path)
+        with Image.open(image_path) as img:
+            # JPEG: decode at a smaller scale right away. A full-size photo
+            # decoded whole takes hundreds of MB and got the web pod killed.
+            img.draft('RGB', (base_height * 4, base_height))
+            img = ImageOps.exif_transpose(img)
+            img.thumbnail((base_height * 10, base_height), Image.Resampling.LANCZOS)
 
-        # Handle EXIF orientation
-        img = ImageOps.exif_transpose(img)
+            # Convert RGBA to RGB if necessary
+            if img.mode == 'RGBA':
+                img = img.convert('RGB')
 
-        # Calculate new dimensions
-        height_percent = base_height / float(img.size[1])
-        width_size = int(float(img.size[0]) * height_percent)
-        img = img.resize((width_size, base_height), Image.Resampling.LANCZOS)
+            # Generate thumbnail filename
+            base_name = os.path.basename(image_path)
+            name, ext = os.path.splitext(base_name)
+            thumbnail_name = f'{name}_thumbnail.webp'
 
-        # Convert RGBA to RGB if necessary
-        if img.mode == 'RGBA':
-            img = img.convert('RGB')
+            # Determine thumbnail directory
+            dir_path = os.path.dirname(image_path)
+            thumbnail_dir = os.path.join(dir_path, 'thumbnails')
+            os.makedirs(thumbnail_dir, exist_ok=True)
 
-        # Generate thumbnail filename
-        base_name = os.path.basename(image_path)
-        name, ext = os.path.splitext(base_name)
-        thumbnail_name = f'{name}_thumbnail.webp'
+            thumbnail_path = os.path.join(thumbnail_dir, thumbnail_name)
 
-        # Determine thumbnail directory
-        dir_path = os.path.dirname(image_path)
-        thumbnail_dir = os.path.join(dir_path, 'thumbnails')
-        os.makedirs(thumbnail_dir, exist_ok=True)
+            # Save as WebP
+            img.save(thumbnail_path, format='WEBP', quality=85, optimize=True)
 
-        thumbnail_path = os.path.join(thumbnail_dir, thumbnail_name)
-
-        # Save as WebP
-        img.save(thumbnail_path, format='WEBP', quality=85, optimize=True)
-
-        # Return relative path from media root
-        media_root = default_storage.location
-        return os.path.relpath(thumbnail_path, media_root)
+            # Return relative path from media root
+            media_root = default_storage.location
+            return os.path.relpath(thumbnail_path, media_root)
 
     except Exception as e:
         print(f"Error creating thumbnail: {e}")
@@ -83,12 +80,6 @@ def convert_to_webp(image_path, media_subfolder, delete_original=True):
         return ""
 
     try:
-        img = Image.open(image_path)
-
-        # Convert RGBA to RGB if necessary
-        if img.mode == 'RGBA':
-            img = img.convert('RGB')
-
         # Generate new filename
         base_name = os.path.basename(image_path)
         name, _ = os.path.splitext(base_name)
@@ -98,8 +89,11 @@ def convert_to_webp(image_path, media_subfolder, delete_original=True):
         dir_path = os.path.dirname(image_path)
         webp_path = os.path.join(dir_path, webp_name)
 
-        # Save as WebP
-        img.save(webp_path, format='WEBP', quality=90, optimize=True)
+        # Save as WebP; closing the source frees its memory right away
+        with Image.open(image_path) as img:
+            if img.mode == 'RGBA':
+                img = img.convert('RGB')
+            img.save(webp_path, format='WEBP', quality=90, optimize=True)
 
         # Delete original if requested
         if delete_original and image_path != webp_path:

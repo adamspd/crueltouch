@@ -45,7 +45,7 @@
                     {% for photo in photos_liked %}
                         <div class="photo-item">
                             <div class="photo-wrapper">
-                                <img src="{{ photo.thumbnail.url }}" alt="{{ photo.get_name }}" class="photo-image">
+                                <img src="{% if photo.thumbnail %}{{ photo.thumbnail.url }}{% else %}{{ photo.file.url }}{% endif %}" alt="{{ photo.get_name }}" class="photo-image">
                                 <div class="photo-overlay">
                                     <button class="btn-view" onclick="viewPhoto('{{ photo.file.url }}')">
                                         <i class="fas fa-eye"></i>
@@ -79,7 +79,7 @@
                     {% for photo in photos_not_liked %}
                         <div class="photo-item">
                             <div class="photo-wrapper">
-                                <img src="{{ photo.thumbnail.url }}" alt="" class="photo-image">
+                                <img src="{% if photo.thumbnail %}{{ photo.thumbnail.url }}{% else %}{{ photo.file.url }}{% endif %}" alt="" class="photo-image">
                                 <div class="photo-overlay">
                                     <button class="btn-view" onclick="viewPhoto('{{ photo.file.url }}')">
                                         <i class="fas fa-eye"></i>
