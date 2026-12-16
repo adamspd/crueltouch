@@ -16,11 +16,8 @@ class Photo(BasePhoto):
     album = models.ForeignKey(Album, on_delete=models.CASCADE)
     file = models.ImageField(upload_to='Homepage', null=True, blank=True)
 
-    # No thumbnail field - homepage doesn't use thumbnails
-
-    def _post_save_image_processing(self):
-        """Convert to WebP on upload"""
-        self.convert_to_webp_if_needed(media_subfolder='Homepage')
+    # No thumbnail field - homepage doesn't use thumbnails.
+    # The photo is kept as uploaded (no WebP re-encode).
 
 
 class Logo(models.Model):

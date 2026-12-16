@@ -1,12 +1,10 @@
 # utils/image_processing.py
 """
 Centralized image processing utilities.
-Handles thumbnail generation and WebP conversion for all photo models.
+Handles thumbnail generation for all photo models.
 """
 import os
-from io import BytesIO
 from PIL import Image, ImageOps
-from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 
 
@@ -59,50 +57,3 @@ def create_thumbnail(image_path, base_height=300):
         print(f"Error creating thumbnail: {e}")
         return None
 
-
-def convert_to_webp(image_path, media_subfolder, delete_original=True):
-    """
-    Converts an image to WebP format.
-
-    Args:
-        image_path: Path to the source image
-        media_subfolder: Subfolder within media directory (e.g., 'Homepage', 'Portfolio')
-        delete_original: Whether to delete the original file after conversion
-
-    Returns:
-        Path to the WebP image, or empty string if already WebP or failed
-    """
-    if not os.path.exists(image_path):
-        return ""
-
-    # Already WebP, nothing to do
-    if image_path.lower().endswith('.webp'):
-        return ""
-
-    try:
-        # Generate new filename
-        base_name = os.path.basename(image_path)
-        name, _ = os.path.splitext(base_name)
-        webp_name = f'{name}.webp'
-
-        # Build output path
-        dir_path = os.path.dirname(image_path)
-        webp_path = os.path.join(dir_path, webp_name)
-
-        # Save as WebP; closing the source frees its memory right away
-        with Image.open(image_path) as img:
-            if img.mode == 'RGBA':
-                img = img.convert('RGB')
-            img.save(webp_path, format='WEBP', quality=90, optimize=True)
-
-        # Delete original if requested
-        if delete_original and image_path != webp_path:
-            os.remove(image_path)
-
-        # Return relative path from media root
-        media_root = default_storage.location
-        return os.path.relpath(webp_path, media_root)
-
-    except Exception as e:
-        print(f"Error converting to WebP: {e}")
-        return ""
