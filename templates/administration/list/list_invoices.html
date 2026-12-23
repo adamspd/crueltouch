@@ -15,7 +15,7 @@
         <div>
             <h1 class="tchiiz-page-title">{% translate "Invoices" %}</h1>
             <p class="tchiiz-page-subtitle">
-                {% blocktranslate count counter=invoices|length %}{{ counter }} invoice{% plural %}{{ counter }} invoices{% endblocktranslate %}
+                {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} invoice{% plural %}{{ counter }} invoices{% endblocktranslate %}
             </p>
         </div>
         <a href="{% url 'administration:create_invoice' %}" class="tz-btn tz-btn-primary">
@@ -24,13 +24,15 @@
     </div>
 
     {% if invoices %}
-        <div class="tz-toolbar">
+        <form class="tz-toolbar" method="get" action="">
             <label class="tz-search">
                 <i class="fas fa-search"></i>
-                <input type="search" placeholder="{% translate 'Search by client, email or number' %}"
-                       data-tz-filter="invoice-rows" aria-label="{% translate 'Search invoices' %}">
+                <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Search by client, email or number' %}"
+                       aria-label="{% translate 'Search invoices' %}">
             </label>
-        </div>
+            <button type="submit" class="tz-btn tz-btn-primary">{% translate "Search" %}</button>
+            {% if query %}<a href="{% url 'administration:list_invoices' %}" class="tz-btn">{% translate "Clear" %}</a>{% endif %}
+        </form>
 
         <div class="tz-panel">
             <div class="tz-panel-head invoice-grid">
@@ -61,7 +63,7 @@
                         <span class="tz-strong tz-num text-end">${{ rs.total_amount }}</span>
                         <div>{% include "administration/includes/invoice_status.html" with invoice=rs %}</div>
                         <div class="tz-actions">
-                            {% if not rs.email_sent or not rs.status_changed %}
+                            {% if not rs.email_sent %}
                                 <a href="{% url 'administration:send_invoice' rs.invoice_number %}" class="tz-icon-btn"
                                    title="{% if rs.email_sent %}{% translate 'Send again' %}{% else %}{% translate 'Send to client' %}{% endif %}">
                                     <i class="far fa-paper-plane"></i>
@@ -83,13 +85,13 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li>
-                                        <a class="dropdown-item" href="{% url 'administration:edit_invoice' rs.pk %}">
+                                        <a class="dropdown-item" href="{% url 'administration:edit_invoice' rs.invoice_number %}">
                                             <i class="far fa-edit"></i> {% translate "Edit" %}
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
-                                        <a class="dropdown-item text-danger" href="{% url 'administration:delete_invoice' rs.pk %}"
+                                        <a class="dropdown-item text-danger" href="{% url 'administration:delete_invoice' rs.invoice_number %}"
                                            onclick="return confirm('{% translate "Delete this invoice? Its PDF is archived first." %}')">
                                             <i class="far fa-trash-alt"></i> {% translate "Delete" %}
                                         </a>
@@ -100,8 +102,14 @@
                     </li>
                 {% endfor %}
             </ul>
-            <p class="tz-empty tz-no-match">{% translate "No invoice matches your search." %}</p>
         </div>
+        {% if page_obj.has_other_pages %}
+            <nav class="tz-pagination" aria-label="{% translate 'Pagination' %}">
+                {% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
+                <span>{% translate "Page" %} {{ page_obj.number }} {% translate "of" %} {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}
+            </nav>
+        {% endif %}
     {% else %}
         <div class="tz-panel tz-empty">
             <i class="far fa-file-alt"></i>

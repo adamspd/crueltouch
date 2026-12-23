@@ -1,0 +1,31 @@
+{% extends 'client/client_view/base_dashboard.html' %}
+{% block title %}TCHIIZ | {{ invoice.invoice_number }}{% endblock %}
+{% block body %}
+    <div class="page-header">
+        <div class="welcome-text">
+            <h1>{{ invoice.invoice_number }}</h1>
+            <p>{{ invoice.get_status_display }} · Due {{ invoice.due_date|date:"M d, Y" }}</p>
+        </div>
+        <a href="{% url 'client:invoice_pdf' invoice.invoice_number %}" class="btn btn-primary">Download PDF</a>
+    </div>
+    <div class="card">
+        <ul style="font-size: 0.95rem; line-height: 2;">
+            <li><strong>Issued:</strong> {{ invoice.created_at|date:"M d, Y" }}</li>
+            <li><strong>Total:</strong> {{ invoice.total_amount }}</li>
+            <li><strong>Amount paid:</strong> {{ invoice.amount_paid|default:"—" }}</li>
+            {% if invoice.details %}<li><strong>Details:</strong> {{ invoice.details }}</li>{% endif %}
+        </ul>
+        {% if invoice.invoice_services.all %}
+            <div class="table-responsive" style="margin-top: 1rem;">
+                <table>
+                    <thead><tr><th>Service</th><th>Qty</th><th>Amount</th></tr></thead>
+                    <tbody>
+                    {% for service in invoice.invoice_services.all %}
+                        <tr><td>{{ service.service_name }}</td><td>{{ service.service_quantity }}</td><td>{{ service.service_price }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

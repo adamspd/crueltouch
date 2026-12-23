@@ -1,0 +1,49 @@
+{% extends 'client/client_view/base_dashboard.html' %}
+{% block title %}TCHIIZ | Invoices{% endblock %}
+{% block body %}
+    <div class="page-header">
+        <div class="welcome-text">
+            <h1>Invoices</h1>
+            <p>Your invoices and payment status.</p>
+        </div>
+    </div>
+    <div class="card">
+        {% if invoices %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Invoice</th>
+                        <th>Issued</th>
+                        <th>Due</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for invoice in invoices %}
+                        <tr>
+                            <td>{{ invoice.invoice_number }}</td>
+                            <td>{{ invoice.created_at|date:"M d, Y" }}</td>
+                            <td>{{ invoice.due_date|date:"M d, Y" }}</td>
+                            <td>{{ invoice.total_amount }}</td>
+                            <td>{{ invoice.get_status_display }}</td>
+                            <td><a href="{% url 'client:invoice_detail' invoice.invoice_number %}">View</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.has_other_pages %}
+                <div style="margin-top: 1rem;">
+                    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+                    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+                </div>
+            {% endif %}
+        {% else %}
+            <p style="color: var(--text-muted);">No invoices yet.</p>
+        {% endif %}
+    </div>
+{% endblock %}

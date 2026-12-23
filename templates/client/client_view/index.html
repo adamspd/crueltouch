@@ -45,6 +45,23 @@
 
         <div class="card">
             <div class="card-title">
+                Invoices
+                <a href="{% url 'client:invoice_list' %}" style="font-size: 0.8rem; color: var(--accent);">View all</a>
+            </div>
+            <div class="stat-row">
+                <div class="stat-item">
+                    <span class="val">{{ invoice_count }}</span>
+                    <span class="label">Total</span>
+                </div>
+                <div class="stat-item">
+                    <span class="val" style="color: var(--danger);">{{ outstanding_count }}</span>
+                    <span class="label">Outstanding</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
                 My Profile
                 <a href="{% url 'client:edit_profile' %}" style="font-size: 0.8rem; color: var(--accent);">Edit</a>
             </div>

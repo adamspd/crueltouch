@@ -51,6 +51,29 @@ class PhotoDeliveryAvailabilityTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
+class PhotoDeliveryTrackingTests(TestCase):
+    def test_record_download_increments(self):
+        delivery = make_delivery()
+        delivery.record_download()
+        delivery.record_download()
+        delivery.refresh_from_db()
+        self.assertTrue(delivery.was_downloaded)
+        self.assertEqual(delivery.download_count, 2)
+        self.assertIsNotNone(delivery.last_downloaded_at)
+
+    def test_extend_expiry_from_later_of_current_and_today(self):
+        today = timezone.now().date()
+        delivery = make_delivery(expiration_date=today + timedelta(days=10))
+        delivery.extend_expiry(7)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.expiration_date, today + timedelta(days=17))
+
+        expired = make_delivery(expiration_date=today - timedelta(days=3))
+        expired.extend_expiry(7)
+        expired.refresh_from_db()
+        self.assertEqual(expired.expiration_date, today + timedelta(days=7))
+
+
 class UserChangePasswordFormTests(TestCase):
     def test_mismatched_passwords_rejected(self):
         form = UserChangePasswordForm(data={"new_password1": "Str0ng!Pass", "new_password2": "Different!Pass"})

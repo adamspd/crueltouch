@@ -43,6 +43,11 @@
                 </a>
             {% endif %}
 
+            <a href="{% url 'client:invoice_list' %}"
+               class="nav-link {% if 'invoices' in request.path %}active{% endif %}">
+                <i class="fas fa-file-invoice-dollar"></i> Invoices
+            </a>
+
             <a href="{% url 'client:edit_profile' %}"
                class="nav-link {% if 'profile' in request.path %}active{% endif %}">
                 <i class="fas fa-user-cog"></i> Profile & Settings

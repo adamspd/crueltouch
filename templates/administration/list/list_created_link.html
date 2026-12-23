@@ -48,7 +48,7 @@
                                     {% if rs.was_downloaded %}
                                         <span class="status-badge downloaded">
                                         <i class="fas fa-check-circle"></i>
-                                        {% translate "Downloaded" %}
+                                        {% translate "Downloaded" %} × {{ rs.download_count }}
                                     </span>
                                     {% else %}
                                         <span class="status-badge pending">
@@ -56,6 +56,16 @@
                                         {% translate "Pending" %}
                                     </span>
                                     {% endif %}
+                                    {% if rs.last_downloaded_at %}
+                                        <span class="tz-muted">{{ rs.last_downloaded_at|date:"M j, Y H:i" }}</span>
+                                    {% endif %}
+                                    <span class="tz-muted">
+                                        {% if rs.is_expired %}
+                                            <span class="status-badge pending">{% translate "Expired" %}</span>
+                                        {% else %}
+                                            {% translate "Expires" %} {{ rs.expiration_date|date:"M j, Y" }}
+                                        {% endif %}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -65,6 +75,14 @@
                                 <i class="fas fa-external-link-alt"></i>
                                 <span>{% translate "Open" %}</span>
                             </a>
+                            <form method="post" action="{% url 'administration:extend_delivery' rs.id %}" class="btn-action">
+                                {% csrf_token %}
+                                <input type="hidden" name="days" value="7">
+                                <button type="submit" class="btn-action btn-action-view">
+                                    <i class="fas fa-calendar-plus"></i>
+                                    <span>{% translate "+7 days" %}</span>
+                                </button>
+                            </form>
                             {% if user.is_superuser %}
                                 <a href="{% url 'administration:delete_delivery' rs.id %}"
                                    class="btn-action btn-action-delete"
@@ -77,6 +95,13 @@
                     </div>
                 {% endfor %}
             </div>
+        {% if page_obj.has_other_pages %}
+            <nav class="tz-pagination" aria-label="{% translate 'Pagination' %}">
+                {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
+                <span>{% translate "Page" %} {{ page_obj.number }} {% translate "of" %} {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}
+            </nav>
+        {% endif %}
         {% else %}
             <div class="empty-state">
                 <i class="fas fa-link"></i>
