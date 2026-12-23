@@ -1,16 +1,20 @@
 # client/views.py
 import json
+import os
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.http import HttpRequest, JsonResponse
-from django.shortcuts import redirect, render
+from django.core.paginator import Paginator
+from django.http import FileResponse, HttpRequest, HttpResponseServerError, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from validate_email import validate_email
 
+from administration.models import Invoice
+from administration.pdf_utils import perform_invoice_generation
 from utils.crueltouch_utils import check
 from .forms import RegistrationForm
 from .models import Album, Photo
@@ -144,6 +148,10 @@ def index(request: HttpRequest):
         'total_photos': total_photos,
         'favorite_photos': favorite_photos,
         'bookings': bookings,
+        'invoice_count': Invoice.objects.filter(client=user).count(),
+        'outstanding_count': Invoice.objects.filter(client=user).exclude(
+            status__in=[Invoice.STATUS_PAID, Invoice.STATUS_CANCELLED]
+        ).count(),
     })
 
 
@@ -201,6 +209,31 @@ def toggle_favorite(request: HttpRequest):
 
     except Photo.DoesNotExist:
         return JsonResponse({'error': 'Photo not found'}, status=404)
+
+
+@login_required(login_url='/client/login')
+def invoice_list(request):
+    invoices = Invoice.objects.filter(client=request.user).order_by('-created_at', '-id')
+    page_obj = Paginator(invoices, 20).get_page(request.GET.get('page'))
+    return render(request, 'client/client_view/invoices.html', {'page_obj': page_obj, 'invoices': page_obj.object_list})
+
+
+@login_required(login_url='/client/login')
+def invoice_detail(request, invoice_number):
+    invoice = get_object_or_404(Invoice, invoice_number=invoice_number, client=request.user)
+    return render(request, 'client/client_view/invoice_detail.html', {'invoice': invoice})
+
+
+@login_required(login_url='/client/login')
+def invoice_pdf(request, invoice_number):
+    invoice = get_object_or_404(Invoice, invoice_number=invoice_number, client=request.user)
+    path = invoice.get_path()
+    if not os.path.exists(path):
+        try:
+            path = perform_invoice_generation(invoice, request)
+        except Exception:
+            return HttpResponseServerError('Failed to generate invoice PDF.')
+    return FileResponse(open(path, 'rb'), content_type='application/pdf', as_attachment=False, filename=os.path.basename(path))
 
 
 # --- Profile Management (Restored) ---

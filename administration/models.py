@@ -54,6 +54,8 @@ class PhotoDelivery(models.Model):
 
     # Status
     was_downloaded = models.BooleanField(default=False)
+    download_count = models.PositiveIntegerField(default=0)
+    last_downloaded_at = models.DateTimeField(null=True, blank=True)
 
     # Access
     id_delivery = models.CharField(max_length=255, unique=True, blank=True, default="")
@@ -90,6 +92,17 @@ class PhotoDelivery(models.Model):
 
     def is_available(self):
         return self.is_active and not self.is_expired()
+
+    def record_download(self):
+        self.was_downloaded = True
+        self.download_count += 1
+        self.last_downloaded_at = timezone.now()
+        self.save(update_fields=['was_downloaded', 'download_count', 'last_downloaded_at'])
+
+    def extend_expiry(self, days):
+        base = max(self.expiration_date or timezone.now().date(), timezone.now().date())
+        self.expiration_date = base + timezone.timedelta(days=days)
+        self.save(update_fields=['expiration_date'])
 
     def get_photos(self):
         return self.photos.all()

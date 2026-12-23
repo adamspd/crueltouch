@@ -15,6 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import models
 from django.db.models import Count, Func
 from django.db.models.functions import TruncMonth
+from django.core.paginator import Paginator
 from django.http import FileResponse, HttpResponse, HttpResponseNotFound, HttpResponseServerError, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -201,8 +202,18 @@ def help_view(request):
 
 @staff_member_required(login_url='administration:login')
 def list_invoices(request):
-    invoices = Invoice.objects.all().order_by('-created_at')
-    return render(request, 'administration/list/list_invoices.html', {'invoices': invoices})
+    invoices = Invoice.objects.select_related('client').order_by('-created_at')
+    query = request.GET.get('q', '').strip()
+    if query:
+        invoices = invoices.filter(
+            models.Q(invoice_number__icontains=query)
+            | models.Q(client__email__icontains=query)
+            | models.Q(client__first_name__icontains=query)
+            | models.Q(client__last_name__icontains=query)
+        )
+    page_obj = Paginator(invoices, 20).get_page(request.GET.get('page'))
+    return render(request, 'administration/list/list_invoices.html',
+                  {'page_obj': page_obj, 'invoices': page_obj.object_list, 'query': query})
 
 
 @staff_member_required(login_url='administration:login')
@@ -305,7 +316,7 @@ def view_invoice(request, invoice_number):
 @staff_member_required(login_url='administration:login')
 def send_invoice_to_client(request, invoice_number):
     invoice = get_object_or_404(Invoice, invoice_number=invoice_number)
-    download_url = request.build_absolute_uri(reverse('administration:view_invoice', args=[invoice_number]))
+    download_url = request.build_absolute_uri(reverse('client:invoice_pdf', args=[invoice_number]))
 
     if not os.path.exists(invoice.get_path()):
         generate_and_process_invoice(request, invoice_number)
@@ -410,8 +421,24 @@ def create_downloadable_file(request):
 
 @staff_member_required(login_url='administration:login')
 def list_downloadable_files_link(request):
-    deliveries = PhotoDelivery.objects.all().order_by('-date')
-    return render(request, 'administration/list/list_created_link.html', {'deliveries': deliveries})
+    deliveries = PhotoDelivery.objects.all().order_by('-date', '-id')
+    page_obj = Paginator(deliveries, 20).get_page(request.GET.get('page'))
+    return render(request, 'administration/list/list_created_link.html',
+                  {'page_obj': page_obj, 'deliveries': page_obj.object_list, 'title': "Downloadable Links"})
+
+
+@staff_member_required(login_url='administration:login')
+@require_POST
+def extend_delivery(request, pk):
+    delivery = get_object_or_404(PhotoDelivery, pk=pk)
+    try:
+        days = int(request.POST.get('days', 7))
+    except (TypeError, ValueError):
+        days = 7
+    days = max(1, min(days, 365))
+    delivery.extend_expiry(days)
+    messages.success(request, f"Link extended by {days} day(s). New expiry: {delivery.expiration_date}")
+    return redirect('administration:show_all_links_created')
 
 
 @staff_member_required(login_url='administration:login')
@@ -460,10 +487,7 @@ def download_zip(request, id_delivery):
     if delivery.is_expired():
         return HttpResponse("This link has expired.", status=410)
 
-    # Mark as downloaded
-    if not delivery.was_downloaded:
-        delivery.was_downloaded = True
-        delivery.save(update_fields=['was_downloaded'])
+    delivery.record_download()
 
     # Stream Zip Response
     response = HttpResponse(content_type='application/zip')

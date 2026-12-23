@@ -40,6 +40,7 @@ link_pattern = [
     # Account Delivery
     path('via-account/', views.send_photo_via_account, name='via_account'),
     path('delete/<int:pk>/', views.delete_delivery, name='delete_delivery'),
+    path('extend/<int:pk>/', views.extend_delivery, name='extend_delivery'),
 ]
 
 urlpatterns = [

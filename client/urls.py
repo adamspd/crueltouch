@@ -17,6 +17,11 @@ urlpatterns = [
     path('profile/edit/', views.edit_profile, name='edit_profile'),
     path('profile/change-password/', views.change_password, name='change_password'),
 
+    # --- Invoices ---
+    path('invoices/', views.invoice_list, name='invoice_list'),
+    path('invoices/<str:invoice_number>/', views.invoice_detail, name='invoice_detail'),
+    path('invoices/<str:invoice_number>/pdf/', views.invoice_pdf, name='invoice_pdf'),
+
     # --- Album & Photos ---
     # Moved to bottom to prevent ID collision with other text-based paths
     # Replaced re_path regex with modern <int:pk> converter
