@@ -10,25 +10,18 @@ from django.shortcuts import render
 from django.views import generic
 
 from crueltouch import settings
-from .models import City, Photo
+from .models import Album, City, Photo
 
 
 def index(request):
-    try:
-        album1 = Photo.objects.filter(album_id=1)
-        album2 = Photo.objects.filter(album_id=2)
-    except Photo.DoesNotExist:
-        album1 = []
-        album2 = []
+    albums = Album.objects.order_by('creation_date')[:2]
+    album1 = Photo.objects.filter(album__in=albums[:1])
+    album2 = Photo.objects.filter(album__in=albums[1:])
 
-    if album1 != [] or album2 != []:
-        list_of_album1 = list(album1)
-        list_of_album2 = list(album2)
-        random.shuffle(list_of_album1)
-        random.shuffle(list_of_album2)
-    else:
-        list_of_album1 = []
-        list_of_album2 = []
+    list_of_album1 = list(album1)
+    list_of_album2 = list(album2)
+    random.shuffle(list_of_album1)
+    random.shuffle(list_of_album2)
 
     context = {
         'album1': list_of_album1,

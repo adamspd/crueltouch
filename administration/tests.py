@@ -1,3 +1,108 @@
-from django.test import TestCase
+from datetime import date, datetime, time, timedelta
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.test import Client, RequestFactory, TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from administration.forms import UserChangePasswordForm
+from administration.models import PhotoDelivery
+from administration.views import get_context
+from appointment.models import Appointment, AppointmentRequest, Service
+
+
+def make_delivery(**kwargs):
+    delivery = PhotoDelivery.objects.create(client_name="Test Client", **kwargs)
+    return delivery
+
+
+class PhotoDeliveryAvailabilityTests(TestCase):
+    def test_is_expired_and_is_available(self):
+        today = timezone.now().date()
+        active = make_delivery(expiration_date=today + timedelta(days=1))
+        self.assertFalse(active.is_expired())
+        self.assertTrue(active.is_available())
+
+        expired = make_delivery(expiration_date=today - timedelta(days=1))
+        self.assertTrue(expired.is_expired())
+        self.assertFalse(expired.is_available())
+
+        inactive = make_delivery(is_active=False, expiration_date=today + timedelta(days=1))
+        self.assertFalse(inactive.is_available())
+
+    def test_expired_delivery_returns_410(self):
+        delivery = make_delivery(expiration_date=timezone.now().date() - timedelta(days=1))
+        response = Client().get(reverse("homepage:get_downloadable_client_images", args=[delivery.id_delivery]))
+        self.assertEqual(response.status_code, 410)
+
+    def test_inactive_delivery_returns_404(self):
+        delivery = make_delivery(is_active=False)
+        response = Client().get(reverse("homepage:get_downloadable_client_images", args=[delivery.id_delivery]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_download_zip_expired_returns_410(self):
+        delivery = make_delivery(expiration_date=timezone.now().date() - timedelta(days=1))
+        response = Client().get(reverse("homepage:download_zip", args=[delivery.id_delivery]))
+        self.assertEqual(response.status_code, 410)
+
+    def test_download_zip_inactive_returns_404(self):
+        delivery = make_delivery(is_active=False)
+        response = Client().get(reverse("homepage:download_zip", args=[delivery.id_delivery]))
+        self.assertEqual(response.status_code, 404)
+
+
+class UserChangePasswordFormTests(TestCase):
+    def test_mismatched_passwords_rejected(self):
+        form = UserChangePasswordForm(data={"new_password1": "Str0ng!Pass", "new_password2": "Different!Pass"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("new_password2", form.errors)
+
+    def test_weak_password_rejected(self):
+        form = UserChangePasswordForm(data={"new_password1": "12345678", "new_password2": "12345678"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("new_password1", form.errors)
+
+    def test_strong_password_accepted(self):
+        form = UserChangePasswordForm(data={"new_password1": "Str0ng!Passw0rd", "new_password2": "Str0ng!Passw0rd"})
+        self.assertTrue(form.is_valid(), form.errors)
+
+
+class MonthOverMonthTests(TestCase):
+    def setUp(self):
+        self.service = Service.objects.create(
+            name="Session", duration=timedelta(hours=1), price="100.00"
+        )
+        self.user = get_user_model().objects.create_user(
+            email="admin@example.com", password="Str0ng!Passw0rd", first_name="Admin"
+        )
+
+    def _request(self):
+        request = RequestFactory().get("/")
+        request.user = self.user
+        return request
+
+    def _make_appointment(self, created_at):
+        # bulk_create bypasses AppointmentRequest.save()'s "date cannot be in the past" check
+        request = AppointmentRequest.objects.bulk_create([
+            AppointmentRequest(date=created_at.date(), start_time=time(10, 0), end_time=time(11, 0), service=self.service)
+        ])[0]
+        appointment = Appointment.objects.bulk_create([Appointment(appointment_request=request)])[0]
+        Appointment.objects.filter(pk=appointment.pk).update(created_at=created_at)
+        return appointment
+
+    def test_percentage_uses_year_aware_ranges(self):
+        now = timezone.now()
+        this_month = now.replace(day=15, hour=12, minute=0, second=0, microsecond=0)
+        last_month = (this_month - timedelta(days=45)).replace(day=15)
+        self._make_appointment(this_month)
+        self._make_appointment(this_month)
+        self._make_appointment(last_month)
+
+        request = self._request()
+        context = get_context(request)
+        self.assertEqual(context["increase_percentage"], 100.0)
+
+    def test_no_appointments_gives_zero(self):
+        request = self._request()
+        context = get_context(request)
+        self.assertEqual(context["increase_percentage"], 0)

@@ -12,7 +12,6 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.hashers import make_password
 from django.db import models
 from django.db.models import Count, Func
 from django.db.models.functions import TruncMonth
@@ -120,16 +119,16 @@ def get_context(request):
     all_clients = UserClient.objects.filter(is_superuser=False)
     contact_forms = ContactForm.objects.all()
 
-    # Calculate Month-over-Month percentage increase
-    current_month = datetime.datetime.now().month
-    appointments_by_month = Appointment.objects.annotate(month=TruncMonth('created_at')).filter(
-            created_at__month__in=[current_month, current_month - 1]
-    )
-    this_month = [a for a in appointments_by_month if a.created_at.month == current_month]
-    last_month = [a for a in appointments_by_month if a.created_at.month == current_month - 1]
-
-    this_month_count = len(this_month)
-    last_month_count = len(last_month)
+    # Calculate Month-over-Month percentage increase (year-aware)
+    today = timezone.now()
+    this_month_start = today.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    last_month_start = this_month_start - relativedelta(months=1)
+    this_month_count = Appointment.objects.filter(
+        created_at__gte=this_month_start, created_at__lt=this_month_start + relativedelta(months=1)
+    ).count()
+    last_month_count = Appointment.objects.filter(
+        created_at__gte=last_month_start, created_at__lt=this_month_start
+    ).count()
 
     if this_month_count == 0 and last_month_count == 0:
         percentage = 0
@@ -435,8 +434,9 @@ def get_downloadable_client_images(request, id_delivery):
     except PhotoDelivery.DoesNotExist:
         return HttpResponseNotFound("Link invalid or expired.")
 
-    # Check expiration
-    if delivery.expiration_date and delivery.expiration_date < datetime.date.today():
+    if not delivery.is_active:
+        return HttpResponseNotFound("Link invalid or expired.")
+    if delivery.is_expired():
         return HttpResponse("This link has expired.", status=410)
 
     context = {
@@ -454,6 +454,11 @@ def download_zip(request, id_delivery):
     Renamed back from 'download_guest_zip' to fix ImportError in homepage/urls.py.
     """
     delivery = get_object_or_404(PhotoDelivery, id_delivery=id_delivery)
+
+    if not delivery.is_active:
+        return HttpResponseNotFound("Link invalid or expired.")
+    if delivery.is_expired():
+        return HttpResponse("This link has expired.", status=410)
 
     # Mark as downloaded
     if not delivery.was_downloaded:
@@ -767,7 +772,7 @@ def must_change_password(request, pk):
         if user.check_password(new_pass):
             messages.warning(request, "Cannot use old password.")
         else:
-            user.password = make_password(new_pass)
+            user.set_password(new_pass)
             user.set_not_first_login()
             user.save()
             return redirect("client:login")
