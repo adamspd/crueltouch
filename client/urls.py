@@ -22,8 +22,4 @@ urlpatterns = [
     # Replaced re_path regex with modern <int:pk> converter
     path('<int:pk>/', views.user_album_details, name='album_details'),
     path('toggle-favorite/', views.toggle_favorite, name='toggle_favorite'),
-
-    # --- Commerce/Booking ---
-    path('paynow/', views.paynow, name="paynow"),
-    path('success/', views.success_payment, name="success_payment"),
 ]

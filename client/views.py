@@ -4,7 +4,8 @@ import json
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.http import HttpRequest, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -173,7 +174,7 @@ def toggle_favorite(request: HttpRequest):
         try:
             data = json.loads(request.body)
             photo_id = data.get('photo_id')
-        except:
+        except json.JSONDecodeError:
             pass
     else:
         photo_id = request.POST.get('photo_id')
@@ -254,13 +255,16 @@ def change_password(request):
             messages.error(request, 'New passwords do not match')
             return redirect('client:change_password')
 
-        # 3. Verify Length (Your specific rule)
-        if len(new_password) < 8:
-            messages.error(request, 'Password must be at least 8 characters')
+        # 3. Verify against AUTH_PASSWORD_VALIDATORS
+        try:
+            validate_password(new_password, request.user)
+        except ValidationError as e:
+            for message in e.messages:
+                messages.error(request, message)
             return redirect('client:change_password')
 
         # 4. Save
-        request.user.password = make_password(new_password)
+        request.user.set_password(new_password)
         request.user.save()
 
         messages.success(request, 'Password changed successfully. Please login again.')
@@ -268,13 +272,3 @@ def change_password(request):
         return redirect('client:login')
 
     return render(request, 'client/client_view/change_password.html')
-
-
-# --- Payment Placeholders (Restored) ---
-
-def paynow(request):
-    return render(request, 'client/booking_and_promotions/payment.html')
-
-
-def success_payment(request):
-    return render(request, 'client/success.html')

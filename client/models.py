@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 # Assuming BasePhoto and utils are where you said they were
 from core.models import BasePhoto
-from utils.crueltouch_utils import c_print, send_password_reset_email
+from utils.crueltouch_utils import send_password_reset_email
 
 
 class UserManager(BaseUserManager):
@@ -245,8 +245,6 @@ class Album(models.Model):
         return self.photos.all()
 
     def get_photos_count(self):
-        # Kept the print because you likely use it for debugging logs
-        c_print(f"photos count: {self.photos.count()}, photos: {self.photos.all()}")
         return self.photos.count()
 
     def get_photos_liked_count(self):

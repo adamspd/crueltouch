@@ -85,6 +85,12 @@ class PhotoDelivery(models.Model):
             photo.delete()
         self.delete()
 
+    def is_expired(self):
+        return bool(self.expiration_date and self.expiration_date < timezone.now().date())
+
+    def is_available(self):
+        return self.is_active and not self.is_expired()
+
     def get_photos(self):
         return self.photos.all()
 
