@@ -1,5 +1,5 @@
-# The project has no tests yet. This installs the requirements and starts
-# Django (system checks, migrations), which catches most broken updates.
+# Installs the requirements and runs Django system checks, migrations,
+# and the test suite, which catches most broken updates.
 name: Check
 
 on:
@@ -41,6 +41,9 @@ jobs:
         run: |
           python manage.py makemigrations
           python manage.py migrate
+
+      - name: Tests
+        run: python manage.py test
 
   # Merge Dependabot patch and minor updates once the check passes.
   # Major updates stay open for a manual review.

@@ -1,31 +1,41 @@
 # crueltouch
+
 Live website [here](https://tchiiz.com/)
+
 ## Setup
 
-The first thing to do is to clone the repository:
+Clone the repository:
 
 ```sh
-$ git https://github.com/adamspd/crueltouch.git
-$ cd crueltouch
+git clone https://github.com/adamspd/crueltouch.git
+cd crueltouch
 ```
 
-Create a virtual environment to install dependencies in and activate it:
+Create a virtual environment and install the dependencies:
 
 ```sh
-$ virtualenv2 --no-site-packages env
-$ source env/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-Then install the dependencies:
+Set a secret key (required; see `crueltouch/settings.py`):
 
 ```sh
-(env)$ pip install -r requirements.txt
+export SECRET_KEY_VALUE="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
 ```
-Note the `(env)` in front of the prompt. This indicates that this terminal
-session operates in a virtual environment set up by `virtualenv2`.
 
-Once `pip` has finished downloading the dependencies:
+Apply migrations and start the development server:
+
 ```sh
-(env)$ python3 manage.py runserver
+python manage.py migrate
+python manage.py runserver
 ```
-And navigate to `http://127.0.0.1:8000/`.
+
+Then navigate to `http://127.0.0.1:8000/`.
+
+## Tests
+
+```sh
+python manage.py test
+```

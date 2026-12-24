@@ -9,7 +9,6 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.views import generic
 
-from crueltouch import settings
 from .models import Album, City, Photo
 
 
