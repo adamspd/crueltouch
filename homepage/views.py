@@ -79,6 +79,15 @@ def services_offered(request):
         try:
             selected_city = City.objects.get(id=selected_city_id)
             request.session['selected_city'] = selected_city_id
+        except (City.DoesNotExist, ValueError):
+            selected_city = None
+
+    # No choice yet: show the first city's packages instead of an empty page.
+    is_default_city = selected_city is None
+    if is_default_city:
+        selected_city = cities.first()
+
+    if selected_city:
 
             # 2. FILTER & SORT:
             # - Only show services available in this city.
@@ -96,11 +105,7 @@ def services_offered(request):
                             output_field=DecimalField()
                     )
             )
-        except City.DoesNotExist:
-            # If city ID is invalid, show nothing
-            services = Service.objects.none()
     else:
-        # User hasn't picked a city yet. Show nothing to force selection.
         services = Service.objects.none()
 
     # Categorize (Using the 'services' queryset which is now filtered and sorted)
@@ -109,6 +114,7 @@ def services_offered(request):
         'page_description': "Services offered by Tchiiz studio Photography",
         'cities': cities,
         'selected_city': selected_city,
+        'is_default_city': is_default_city,
         'wedding_service': services.filter(name__icontains='wedding'),
         'portrait_service': services.filter(name__icontains='portrait'),
         'product_service': services.filter(name__icontains='product'),
