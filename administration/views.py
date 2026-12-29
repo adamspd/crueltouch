@@ -20,6 +20,7 @@ from django.http import FileResponse, HttpResponse, HttpResponseNotFound, HttpRe
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -673,13 +674,14 @@ def list_requested_user(request):
 def create_new_client(request):
     if request.method == 'POST':
         try:
+            temporary_password = get_random_string(12)
             client = UserClient.objects.create_user(
                     first_name=request.POST.get("client_name"),
                     email=request.POST.get("client_email"),
-                    password="REMOVED"
+                    password=temporary_password
             )
             client.set_first_login()
-            client.send_password_email()
+            client.send_password_email(temporary_password)
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'client': client.id})
         except Exception as e:

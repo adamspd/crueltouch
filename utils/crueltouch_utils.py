@@ -137,9 +137,9 @@ def send_email_admin(subject: str, message: str, is_contact_form: bool = False) 
         return False
 
 
-def send_password_reset_email(first_name: str, email_address: str) -> bool:
+def send_password_reset_email(first_name: str, email_address: str, temporary_password: str) -> bool:
     """
-    Sends default password email on account creation.
+    Sends the temporary password email on account creation.
     """
     base_url = _get_base_url()
     login_link = f"{base_url}/client/login/"
@@ -151,7 +151,7 @@ def send_password_reset_email(first_name: str, email_address: str) -> bool:
             message=(
                 f"Hello {first_name}, an account has been created for you. "
                 f"Your username is {email_address}. "
-                f"Your temporary password is: REMOVED (Change on login)."
+                f"Your temporary password is: {temporary_password} (Change on login)."
             ),
             footer="Welcome to Tchiiz Studio.",
             button_label="Login Now",

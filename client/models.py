@@ -171,9 +171,9 @@ class UserClient(AbstractBaseUser, PermissionsMixin):
         """Check if the provided password matches the user's current password."""
         return self.check_password(password)
 
-    def send_password_email(self):
+    def send_password_email(self, temporary_password):
         """Send a password-reset email to the user."""
-        send_password_reset_email(self.first_name, self.email)
+        send_password_reset_email(self.first_name, self.email, temporary_password)
 
 
 class Photo(BasePhoto):

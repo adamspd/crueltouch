@@ -100,6 +100,27 @@ class PhotoDeliveryLinkTests(TestCase):
         self.assertEqual(response.json()["link"], f"https://testserver{delivery.get_absolute_url()}")
 
 
+class NewClientPasswordTests(TestCase):
+    def test_each_new_client_gets_own_password(self):
+        staff = get_user_model().objects.create_superuser(
+            email="owner@example.com", password="Str0ng!Passw0rd", first_name="Owner"
+        )
+        self.client.force_login(staff)
+
+        passwords = []
+        for email in ("first@example.com", "second@example.com"):
+            self.client.post(
+                reverse("administration:create_new_client"),
+                {"client_name": "Test", "client_email": email},
+                secure=True,
+            )
+            password = mail.outbox[-1].body.split("temporary password is: ")[1].split(" ")[0]
+            self.assertTrue(get_user_model().objects.get(email=email).check_password(password))
+            passwords.append(password)
+
+        self.assertNotEqual(passwords[0], passwords[1])
+
+
 class PhotoDeliveryTrackingTests(TestCase):
     def test_record_download_increments(self):
         delivery = make_delivery()
