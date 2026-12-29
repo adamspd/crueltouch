@@ -4,20 +4,25 @@ import os
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import FileResponse, HttpRequest, HttpResponseServerError, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django.views.decorators.http import require_POST
 from validate_email import validate_email
 
 from administration.models import Invoice
 from administration.pdf_utils import perform_invoice_generation
-from utils.crueltouch_utils import check
+from utils.crueltouch_utils import check, send_client_email
 from .forms import RegistrationForm
-from .models import Album, Photo
+from .models import Album, Photo, UserClient
 
 User = get_user_model()
 
@@ -67,6 +72,39 @@ def register_page(request: HttpRequest):
     return render(request, 'client/login_registration/register.html', {'form': form})
 
 
+class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    """Choosing a password from an emailed link also completes the first-login change."""
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if form.user.first_login:
+            form.user.set_not_first_login()
+        return response
+
+
+def _email_required_reset(request, email):
+    """
+    Accounts whose temporary password was disabled (see require_password_reset)
+    can only set a new one through a link sent to their own inbox.
+    """
+    user = UserClient.objects.filter(email__iexact=email, first_login=True, is_active=True).first()
+    if user is None or user.has_usable_password():
+        return False
+
+    link = request.build_absolute_uri(reverse('password_reset_confirm', args=[
+        urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)]))
+    sent = send_client_email(
+            user.email, "Reset your password", "Password reset",
+            f"Hello {user.first_name}, for your security, please choose a new password.", "Tchiiz Studio",
+            "Reset password", "Reset password", link
+    )
+    if sent:
+        messages.info(request, "For your security, choose a new password. We emailed you a link.")
+    else:
+        messages.error(request, "We could not send the reset email. Please try again later.")
+    return True
+
+
 def login_page(request: HttpRequest):
     # Already authenticated?
     if request.user.is_authenticated:
@@ -78,6 +116,9 @@ def login_page(request: HttpRequest):
 
         if not email or not password:
             messages.error(request, 'Email and password are required')
+            return render(request, 'client/login_registration/login.html')
+
+        if _email_required_reset(request, email):
             return render(request, 'client/login_registration/login.html')
 
         user = authenticate(request, email=email, password=password)

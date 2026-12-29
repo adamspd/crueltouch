@@ -1,4 +1,9 @@
+import re
+from io import StringIO
+
 from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -41,3 +46,41 @@ class ClientInvoicePortalTests(TestCase):
     def test_invoice_list_requires_login(self):
         response = Client().get(reverse("client:invoice_list"))
         self.assertEqual(response.status_code, 302)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class RequiredPasswordResetTests(TestCase):
+    OLD = "Sh4red!Passw0rd"
+    NEW = "An0ther!Passw0rd"
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(email="old@example.com", password=self.OLD, first_name="Old")
+        self.user.set_first_login()
+        self.other = make_user("done@example.com")
+
+    def _login(self, password):
+        return self.client.post(reverse("client:login"), {"email": "old@example.com", "password": password})
+
+    def test_dry_run_changes_nothing(self):
+        call_command("require_password_reset", stdout=StringIO())
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.OLD))
+
+    def test_old_password_emails_link_that_sets_a_new_one(self):
+        call_command("require_password_reset", "--apply", stdout=StringIO())
+        self.other.refresh_from_db()
+        self.assertTrue(self.other.has_usable_password())
+
+        self._login(self.OLD)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(mail.outbox[-1].to, ["old@example.com"])
+        link = re.search(r"http://testserver(/reset/\S+)", mail.outbox[-1].body).group(1)
+
+        form_url = self.client.get(link).url
+        self.client.post(form_url, {"new_password1": self.NEW, "new_password2": self.NEW})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.NEW))
+        self.assertFalse(self.user.first_login)
+
+        self._login(self.NEW)
+        self.assertIn("_auth_user_id", self.client.session)

@@ -20,6 +20,8 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, include, re_path
 from django.views.static import serve
 
+from client.views import PasswordResetConfirmView
+
 admin.site.site_header = 'CruelTouch Administration'
 admin.site.site_title = 'CruelTouch Administration'
 admin.site.index_title = 'Roos Laurore | Owner | Administration Staff'
@@ -40,7 +42,7 @@ urlpatterns = [
          auth_views.PasswordResetDoneView.as_view(template_name="administration/password/reset_password_sent.html"),
          name='password_reset_done'),
     path('reset/<uidb64>/<token>',
-         auth_views.PasswordResetConfirmView.as_view(template_name="administration/password/has_to_change_password.html"),
+         PasswordResetConfirmView.as_view(template_name="administration/password/has_to_change_password.html"),
          name='password_reset_confirm'),
     path('reset_password_complete/',
          auth_views.PasswordResetCompleteView.as_view(template_name="administration/password/reset_password_done.html"),
