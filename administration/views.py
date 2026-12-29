@@ -409,11 +409,11 @@ def create_downloadable_file(request):
             send_client_email(
                     client_email, "Photos Ready", "Download Photos",
                     f"Hello {client_name}, download your photos here.", "Tchiiz Studio",
-                    "Download", "Download", delivery.link_to_download
+                    "Download", "Download", delivery.get_download_link(request)
             )
 
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-            return JsonResponse({'link': delivery.link_to_download})
+            return JsonResponse({'link': delivery.get_download_link(request)})
         return redirect('administration:show_all_links_created')
 
     return render(request, 'administration/add/add_downloadable_file.html', {'title': "Create Download Link"})

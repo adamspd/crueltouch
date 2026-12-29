@@ -1,6 +1,9 @@
+import tempfile
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -51,6 +54,50 @@ class PhotoDeliveryAvailabilityTests(TestCase):
         delivery = make_delivery(is_active=False)
         response = Client().get(reverse("homepage:download_zip", args=[delivery.id_delivery]))
         self.assertEqual(response.status_code, 404)
+
+
+class PhotoDeliveryLinkTests(TestCase):
+    def setUp(self):
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        media_override = override_settings(MEDIA_ROOT=media.name)
+        media_override.enable()
+        self.addCleanup(media_override.disable)
+
+        staff = get_user_model().objects.create_superuser(
+            email="owner@example.com", password="Str0ng!Passw0rd", first_name="Owner"
+        )
+        self.client.force_login(staff)
+
+    def _create_link(self, **headers):
+        return self.client.post(
+            reverse("administration:create_downloadable_file"),
+            {
+                "client_name": "Test Client",
+                "client_email": "client@example.com",
+                "images_client_link": SimpleUploadedFile("photo.jpg", b"photo", content_type="image/jpeg"),
+            },
+            secure=True,
+            headers=headers,
+        )
+
+    def test_email_has_full_download_link(self):
+        self._create_link()
+        delivery = PhotoDelivery.objects.get()
+        link = f"https://testserver{delivery.get_absolute_url()}"
+
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, ["client@example.com"])
+        self.assertIn(link, email.body)
+        html = email.alternatives[0][0]
+        self.assertIn(f'href="{link}"', html)
+        self.assertEqual(self.client.get(link, secure=True).status_code, 200)
+
+    def test_upload_page_gets_full_download_link(self):
+        response = self._create_link(**{"x-requested-with": "XMLHttpRequest"})
+        delivery = PhotoDelivery.objects.get()
+        self.assertEqual(response.json()["link"], f"https://testserver{delivery.get_absolute_url()}")
 
 
 class PhotoDeliveryTrackingTests(TestCase):

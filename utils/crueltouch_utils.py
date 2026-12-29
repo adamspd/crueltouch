@@ -95,12 +95,14 @@ def send_client_email(email_address: str, subject: str, header: str, message, fo
         'button_text': button_text,
         'button_link': button_link,
     }
+    # Mail apps that show plain text have no button, so give them the link itself.
+    link_text = f"{button_link}\n\n" if button_link else ""
     return _send_templated_email(
             recipient=email_address,
             subject=subject,
             template="administration/email_template/client_email.html",
             context=context,
-            plain_text=f"{header}\n\n{message}\n\n{footer}"
+            plain_text=f"{header}\n\n{message}\n\n{link_text}{footer}"
     )
 
 
