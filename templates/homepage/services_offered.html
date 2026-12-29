@@ -47,6 +47,10 @@
                 </div>
             {% else %}
 
+                {% if is_default_city %}
+                    <p class="text-center">{% blocktranslate with city=selected_city.name %}Prices shown for {{ city }}. Select your city above to see yours.{% endblocktranslate %}</p>
+                {% endif %}
+
                 <div class="category-container">
                     <div class="portrait-service service-list" id="portrait-service">
                         {% if portrait_service %}

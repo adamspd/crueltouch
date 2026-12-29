@@ -7890,3 +7890,6 @@ msgstr "CONTINUER"
 
 msgid "I have finished choosing"
 msgstr "J'ai terminé mon choix"
+
+msgid "Prices shown for %(city)s. Select your city above to see yours."
+msgstr "Prix affichés pour %(city)s. Choisissez votre ville ci-dessus pour voir les vôtres."
