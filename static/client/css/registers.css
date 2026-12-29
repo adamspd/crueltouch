@@ -3,7 +3,9 @@ html {
     margin: 0;
     padding: 0;
     height: 100%;
-    background-image: url("../img/IMG_0198.jpg");
+    background-color: #d8cbbe;
+    background-image: linear-gradient(135deg, #efe7de 0%, #d8cbbe 55%, #b9a693 100%);
+    background-attachment: fixed;
     background-repeat: no-repeat;
     background-position: initial;
     background-size: cover;
