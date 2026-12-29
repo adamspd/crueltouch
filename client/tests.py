@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from administration.models import Invoice
@@ -9,6 +9,8 @@ def make_user(email):
     return get_user_model().objects.create_user(email=email, password="Str0ng!Passw0rd", first_name="Test")
 
 
+# The test client uses plain HTTP, which production settings redirect to HTTPS.
+@override_settings(SECURE_SSL_REDIRECT=False)
 class ClientInvoicePortalTests(TestCase):
     def setUp(self):
         self.user = make_user("owner@example.com")

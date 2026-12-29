@@ -1,7 +1,7 @@
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import Client, RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -16,6 +16,8 @@ def make_delivery(**kwargs):
     return delivery
 
 
+# The test client uses plain HTTP, which production settings redirect to HTTPS.
+@override_settings(SECURE_SSL_REDIRECT=False)
 class PhotoDeliveryAvailabilityTests(TestCase):
     def test_is_expired_and_is_available(self):
         today = timezone.now().date()
