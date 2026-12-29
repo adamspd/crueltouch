@@ -1,5 +1,6 @@
 {% extends 'client/client_view/base_dashboard.html' %}
 {% load static %}
+{% load i18n %}
 
 {% block title %}Gallery | {{ album.owner.first_name }}{% endblock %}
 
@@ -121,6 +122,10 @@
             <p>{{ album.get_photos_count }} Photos • Click heart to select</p>
         </div>
         <div>
+            <form method="post" action="{% url 'client:finish_selection' album.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">{% translate "I have finished choosing" %}</button>
+            </form>
         </div>
     </div>
 

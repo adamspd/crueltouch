@@ -7887,3 +7887,6 @@ msgstr "CONTINUER"
 
 #~ msgid "I understand"
 #~ msgstr "J'ai compris"
+
+msgid "I have finished choosing"
+msgstr "J'ai terminé mon choix"

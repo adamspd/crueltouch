@@ -17,12 +17,13 @@ from django.db import models
 from django.db.models import Count, Func
 from django.db.models.functions import TruncMonth
 from django.core.paginator import Paginator
-from django.http import FileResponse, HttpResponse, HttpResponseNotFound, HttpResponseServerError, JsonResponse
+from django.http import (FileResponse, HttpResponse, HttpResponseNotFound, HttpResponseServerError, JsonResponse,
+                         StreamingHttpResponse)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from administration.forms import (InvoiceAttachmentFormset, InvoiceForm, InvoiceServiceFormset, UserChangePasswordForm)
@@ -477,6 +478,38 @@ def get_downloadable_client_images(request, id_delivery):
     return render(request, 'administration/download/downloadable_images.html', context)
 
 
+class _ZipBuffer:
+    """Write-only file for ZipFile: keeps only what has not been sent yet."""
+
+    def __init__(self):
+        self.data = bytearray()
+
+    def write(self, chunk):
+        self.data += chunk
+        return len(chunk)
+
+    def flush(self):
+        pass
+
+    def take(self):
+        chunk = bytes(self.data)
+        self.data.clear()
+        return chunk
+
+
+def _stream_zip(paths):
+    """Build the ZIP while sending it, so a large shoot is never held in memory or on disk."""
+    buffer = _ZipBuffer()
+    with zipfile.ZipFile(buffer, 'w') as zf:
+        for path in paths:
+            info = zipfile.ZipInfo.from_file(path, os.path.basename(path))
+            with open(path, 'rb') as source, zf.open(info, 'w') as target:
+                while block := source.read(256 * 1024):
+                    target.write(block)
+                    yield buffer.take()
+    yield buffer.take()
+
+
 def download_zip(request, id_delivery):
     """
     PUBLIC VIEW: Download all photos in the delivery as a ZIP.
@@ -491,18 +524,12 @@ def download_zip(request, id_delivery):
 
     delivery.record_download()
 
-    # Stream Zip Response
-    response = HttpResponse(content_type='application/zip')
     # Sanitize filename
     safe_name = delivery.client_name.replace(' ', '_').replace('/', '') or "photos"
-    zip_filename = f"Tchiiz_Photos_{safe_name}.zip"
-    response['Content-Disposition'] = f'attachment; filename={zip_filename}'
+    paths = [photo.file.path for photo in delivery.photos.all() if photo.file and os.path.exists(photo.file.path)]
 
-    with zipfile.ZipFile(response, 'w') as zf:
-        for photo in delivery.photos.all():
-            if photo.file and os.path.exists(photo.file.path):
-                zf.write(photo.file.path, os.path.basename(photo.file.path))
-
+    response = StreamingHttpResponse(_stream_zip(paths), content_type='application/zip')
+    response['Content-Disposition'] = content_disposition_header(True, f"Tchiiz_Photos_{safe_name}.zip")
     return response
 
 
