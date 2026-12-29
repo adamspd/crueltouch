@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Count, Func
 from django.db.models.functions import TruncMonth
@@ -790,10 +791,13 @@ def view_client_details(request, pk):
 
 @login_required(login_url="/client/login/")
 def must_change_password(request, pk):
-    """Force password change logic."""
+    """Force password change logic, for your own account on first login only."""
+    user = request.user
+    if user.pk != pk or not user.first_login:
+        raise PermissionDenied
+
     form = UserChangePasswordForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        user = get_object_or_404(UserClient, pk=pk)
         new_pass = form.cleaned_data['new_password1']
         if user.check_password(new_pass):
             messages.warning(request, "Cannot use old password.")

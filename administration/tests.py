@@ -121,6 +121,46 @@ class NewClientPasswordTests(TestCase):
         self.assertNotEqual(passwords[0], passwords[1])
 
 
+class MustChangePasswordAccessTests(TestCase):
+    old_password = "Str0ng!Passw0rd"
+    new_password = "An0ther!Passw0rd"
+
+    def setUp(self):
+        users = get_user_model().objects
+        self.owner = users.create_superuser(
+            email="owner@example.com", password=self.old_password, first_name="Owner"
+        )
+        self.user = users.create_user(
+            email="client@example.com", password=self.old_password, first_name="Client"
+        )
+        self.user.set_first_login()
+        self.client.force_login(self.user)
+
+    def change_password(self, pk):
+        return self.client.post(
+            reverse("administration:must_change_password", args=[pk]),
+            {"new_password1": self.new_password, "new_password2": self.new_password},
+            secure=True,
+        )
+
+    def test_other_account_is_refused(self):
+        self.assertEqual(self.change_password(self.owner.pk).status_code, 403)
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.check_password(self.old_password))
+
+    def test_own_account_on_first_login(self):
+        self.assertEqual(self.change_password(self.user.pk).status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+        self.assertFalse(self.user.first_login)
+
+    def test_own_account_after_first_login_is_refused(self):
+        self.user.set_not_first_login()
+        self.assertEqual(self.change_password(self.user.pk).status_code, 403)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
+
+
 class PhotoDeliveryTrackingTests(TestCase):
     def test_record_download_increments(self):
         delivery = make_delivery()
