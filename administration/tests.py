@@ -161,6 +161,18 @@ class MustChangePasswordAccessTests(TestCase):
         self.assertTrue(self.user.check_password(self.old_password))
 
 
+class AdminSidebarPasswordLinkTests(TestCase):
+    def test_link_opens_a_page_the_admin_can_use(self):
+        staff = get_user_model().objects.create_superuser(
+            email="owner@example.com", password="Str0ng!Passw0rd", first_name="Owner"
+        )
+        self.client.force_login(staff)
+        url = reverse("client:change_password")
+
+        self.assertContains(self.client.get(reverse("administration:help"), secure=True), f'href="{url}"')
+        self.assertEqual(self.client.get(url, secure=True).status_code, 200)
+
+
 class PhotoDeliveryTrackingTests(TestCase):
     def test_record_download_increments(self):
         delivery = make_delivery()

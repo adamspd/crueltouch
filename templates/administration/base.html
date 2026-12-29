@@ -281,8 +281,8 @@
                 <span>{% translate "Help" %}</span>
             </a>
 
-            <a href="{% url 'administration:must_change_password' request.user.id %}"
-               class="tchiiz-nav-item {% if request.resolver_match.url_name == 'must_change_password' %}active{% endif %}">
+            <a href="{% url 'client:change_password' %}"
+               class="tchiiz-nav-item {% if request.resolver_match.url_name == 'change_password' %}active{% endif %}">
                 <i class="fas fa-key"></i>
                 <span>{% translate "Change password" %}</span>
             </a>
