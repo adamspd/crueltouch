@@ -1,4 +1,6 @@
+import io
 import tempfile
+import zipfile
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
@@ -93,6 +95,14 @@ class PhotoDeliveryLinkTests(TestCase):
         html = email.alternatives[0][0]
         self.assertIn(f'href="{link}"', html)
         self.assertEqual(self.client.get(link, secure=True).status_code, 200)
+
+    def test_zip_download_contains_the_photos(self):
+        self._create_link()
+        delivery = PhotoDelivery.objects.get()
+        response = self.client.get(reverse("homepage:download_zip", args=[delivery.id_delivery]), secure=True)
+        archive = zipfile.ZipFile(io.BytesIO(b"".join(response.streaming_content)))
+        self.assertIsNone(archive.testzip())
+        self.assertEqual([archive.read(name) for name in archive.namelist()], [b"photo"])
 
     def test_upload_page_gets_full_download_link(self):
         response = self._create_link(**{"x-requested-with": "XMLHttpRequest"})

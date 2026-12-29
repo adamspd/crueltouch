@@ -26,5 +26,6 @@ urlpatterns = [
     # Moved to bottom to prevent ID collision with other text-based paths
     # Replaced re_path regex with modern <int:pk> converter
     path('<int:pk>/', views.user_album_details, name='album_details'),
+    path('<int:pk>/finished/', views.finish_selection, name='finish_selection'),
     path('toggle-favorite/', views.toggle_favorite, name='toggle_favorite'),
 ]

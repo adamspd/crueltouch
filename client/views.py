@@ -8,6 +8,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import FileResponse, HttpRequest, HttpResponseServerError, JsonResponse
@@ -20,7 +21,7 @@ from validate_email import validate_email
 
 from administration.models import Invoice
 from administration.pdf_utils import perform_invoice_generation
-from utils.crueltouch_utils import check, send_client_email
+from utils.crueltouch_utils import check, send_client_email, send_email_admin
 from .forms import RegistrationForm
 from .models import Album, Photo, UserClient
 
@@ -346,3 +347,27 @@ def change_password(request):
         return redirect('client:login')
 
     return render(request, 'client/client_view/change_password.html')
+
+
+@login_required(login_url='/client/login')
+@require_POST
+def finish_selection(request: HttpRequest, pk: int):
+    """The client says they finished choosing: tell the owner by email."""
+    album = get_object_or_404(Album, id=pk, owner=request.user)
+    liked = album.get_photos_liked_count()
+    key = f"selection-sent-{album.pk}"
+
+    if not liked:
+        messages.error(request, 'Select at least one photo first.')
+    elif not cache.add(key, True, timeout=600):
+        messages.info(request, 'Your selection was already sent.')
+    elif send_email_admin(
+            "A client finished choosing photos",
+            f"{request.user.get_full_name()} ({request.user.email}) selected {liked} photo(s). "
+            "See them under liked photos in the administration."):
+        messages.success(request, 'Thank you, your selection was sent.')
+    else:
+        cache.delete(key)
+        messages.error(request, 'Your selection could not be sent. Please try again later.')
+
+    return redirect('client:album_details', pk=album.pk)

@@ -3,11 +3,13 @@ from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from administration.models import Invoice
+from client.models import Album, Photo
 
 
 def make_user(email):
@@ -84,3 +86,35 @@ class RequiredPasswordResetTests(TestCase):
 
         self._login(self.NEW)
         self.assertIn("_auth_user_id", self.client.session)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, ADMINS=["studio@example.com"],
+                   CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class FinishSelectionTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = make_user("chooser@example.com")
+        self.album = Album.objects.create(owner=self.user)
+        self.url = reverse("client:finish_selection", args=[self.album.pk])
+        self.client.force_login(self.user)
+
+    def _like_one(self):
+        photo = Photo.objects.create(is_favorite=True)
+        self.album.photos.add(photo)
+
+    def test_emails_owner_once(self):
+        self._like_one()
+        self.client.post(self.url)
+        self.client.post(self.url)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("selected 1 photo(s)", mail.outbox[0].body)
+
+    def test_nothing_selected_sends_nothing(self):
+        self.client.post(self.url)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_other_client_cannot_send(self):
+        self._like_one()
+        self.client.force_login(make_user("other@example.com"))
+        self.assertEqual(self.client.post(self.url).status_code, 404)
+        self.assertEqual(len(mail.outbox), 0)
